@@ -1,0 +1,16 @@
+services:
+  arch-sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: homelander-arch-sandbox:latest
+    hostname: arch-sandbox
+    stdin_open: true
+    tty: true
+    volumes:
+      - ..:/workspace
+      - nix-store-cache:/nix
+    working_dir: /workspace
+
+volumes:
+  nix-store-cache:
