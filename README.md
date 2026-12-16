@@ -43,6 +43,7 @@ just sandbox-full  # Run full Determinate Nix + Home Manager E2E test in contain
 
 ## Documentation
 
+- [Usage Guide](docs/usage.md)
 - [Architecture & Design Decisions](docs/architecture.md)
 - [Wave-by-Wave Migration Guide](docs/migration-guide.md)
 - [Arch Linux Docker Sandbox Guide](docs/sandbox.md)
