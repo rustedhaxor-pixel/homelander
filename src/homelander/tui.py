@@ -394,6 +394,7 @@ class HomelanderApp(App[None]):
         self.action_refresh_all()
 
     def action_show_tab(self, tab_id: str) -> None:
+        self.set_focus(None)
         self.query_one("#tabs", TabbedContent).active = tab_id
 
     def log_main(self, msg: str) -> None:

@@ -89,3 +89,27 @@ def test_generated_nix_files_parse_cleanly(fake_host, tmp_path: Path):
     for nix_file in nix_files:
         res = subprocess.run([nix_inst, "--parse", str(nix_file)], text=True, capture_output=True, check=False)
         assert res.returncode == 0, f"Parse failed for {nix_file}: {res.stderr}"
+
+
+def test_init_refuses_non_empty_dir_without_force_and_allows_force(fake_host, tmp_path: Path):
+    target = tmp_path / "non-empty"
+    target.mkdir()
+    (target / "marker.txt").write_text("keep", encoding="utf-8")
+
+    assert run_init(str(target), no_git=True, force=False) == 1
+    assert not (target / "flake.nix").exists()
+
+    assert run_init(str(target), no_git=True, force=True) == 0
+    assert (target / "flake.nix").is_file()
+
+
+def test_init_nvidia_gpu_disables_mesa_and_bash_uses_shell_nix(fake_host, tmp_path: Path, monkeypatch):
+    fake_host["set_state"](["GPU:01:00.0 VGA compatible controller: NVIDIA Corporation AD104"])
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    target = tmp_path / "nvidia-bash"
+    assert run_init(str(target), no_git=True) == 0
+
+    gui_nix = (target / "modules" / "home" / "gui.nix").read_text(encoding="utf-8")
+    assert "targets.genericLinux.gpu.enable = false;" in gui_nix
+    shell_nix = (target / "modules" / "home" / "shell.nix").read_text(encoding="utf-8")
+    assert "programs.bash" in shell_nix

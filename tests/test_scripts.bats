@@ -52,3 +52,36 @@ teardown() {
   [ -f "${HOME}/.config/fish/config.fish.backup" ]
   [ -d "${HOME}/.cache/nix" ]
 }
+
+@test "install-nix.sh --installer upstream dry-run prints nixos.org installer" {
+  run "${REPO_ROOT}/scripts/install-nix.sh" --installer upstream --user tester --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nixos.org/nix/install"* ]]
+}
+
+@test "install-nix.sh rejects invalid --init" {
+  run "${REPO_ROOT}/scripts/install-nix.sh" --init bogus
+  [ "$status" -eq 2 ]
+}
+
+@test "bootstrap-hm.sh --help succeeds and rejects bad flag" {
+  run "${REPO_ROOT}/scripts/bootstrap-hm.sh" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Usage: bootstrap-hm.sh"* ]]
+
+  run "${REPO_ROOT}/scripts/bootstrap-hm.sh" --unknown-flag
+  [ "$status" -eq 2 ]
+}
+
+@test "uninstall-nix.sh --help succeeds and plans removal of nix store fish symlink" {
+  run "${REPO_ROOT}/scripts/uninstall-nix.sh" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Usage: uninstall-nix.sh"* ]]
+
+  mkdir -p "${HOME}/.config/fish"
+  ln -s "/nix/store/dummy-home-manager-files/.config/fish/config.fish" "${HOME}/.config/fish/config.fish"
+  run "${REPO_ROOT}/scripts/uninstall-nix.sh" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[dry-run] rm -f"* ]]
+  [ -L "${HOME}/.config/fish/config.fish" ]
+}

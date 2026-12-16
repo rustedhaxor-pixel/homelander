@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -58,3 +59,42 @@ def test_cli_full_dry_run_workflow(fake_host, tmp_path: Path):
 
     res = _run_cli(["uninstall"])
     assert res.returncode == 0
+
+
+def test_cli_search_json_and_text_with_nur_cache(fake_host, tmp_path: Path):
+    cache_home = tmp_path / "xdg-cache"
+    nur_dir = cache_home / "homelander"
+    nur_dir.mkdir(parents=True)
+    (nur_dir / "nur-index.json").write_text(
+        json.dumps(
+            [
+                {
+                    "uri": "/repos/demo/",
+                    "title": "demo",
+                    "content": "Packages Name Attribute Description demo-cli-1.2.3 nur.repos.demo.demo-cli Demo CLI utility",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    env = {"XDG_CACHE_HOME": str(cache_home)}
+    res_txt = _run_cli(["search", "demo-cli", "--source", "nur"], env=env)
+    assert res_txt.returncode == 0
+    assert "nur.repos.demo.demo-cli" in res_txt.stdout
+
+    res_json = _run_cli(["search", "demo-cli", "--source", "nur", "--json"], env=env)
+    assert res_json.returncode == 0
+    parsed = json.loads(res_json.stdout)
+    assert len(parsed) == 1
+    assert parsed[0]["version"] == "1.2.3"
+
+
+def test_cli_guarded_switch_missing_flake_and_rollback_no_state(fake_host, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    res_sw = _run_cli(["switch", "--config-dir", str(tmp_path / "missing"), "--guarded"])
+    assert res_sw.returncode == 1
+    assert "missing_flake" in res_sw.stdout
+
+    res_rb = _run_cli(["rollback", "--config-dir", str(tmp_path / "missing")])
+    assert res_rb.returncode == 1
+    assert "No pending switch" in res_rb.stdout

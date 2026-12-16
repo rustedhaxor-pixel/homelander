@@ -1,11 +1,11 @@
 # Arch Linux Docker Sandbox Guide
 
-The `sandbox/` directory provides a real `archlinux:latest` container preloaded with `pacman`, `fish`, `git`, `python`, `htop`, `micro`, `inxi`, `zip`, `rsync`, realistic dotfiles (including a dummy secret in `~/.config/rclone/rclone.conf`), and a stub `~/.local/bin/delta` binary.
+The `sandbox/` directory provides a real `archlinux:latest` container preloaded with `pacman`, `fish`, `git`, `python`, `python-textual`, `python-pytest`, `htop`, `micro`, `inxi`, `zip`, `rsync`, realistic dotfiles (including a dummy secret in `~/.config/rclone/rclone.conf`), and a stub `~/.local/bin/delta` binary.
 
 ## Automated E2E Modes
 
 ### Fast Mode (Recommended for CI & Quick Iteration)
-Builds `homelander-arch-sandbox:latest` and runs `audit`, `init`, `backup`/`restore`, `drift`, `cleanup-arch` safety skips, `install-nix --dry-run`, `doctor`, and `uninstall --dry-run` against real `pacman` inside the container without downloading Nix:
+Builds `homelander-arch-sandbox:latest` and runs `audit`, `init`, `backup`/`restore`, `drift`, `cleanup-arch` safety skips, `install-nix --dry-run`, `doctor`, `uninstall --dry-run`, and a headless Textual TUI smoke check against real `pacman` inside the container without downloading Nix:
 
 ```bash
 just sandbox-test
@@ -28,4 +28,4 @@ Drop into a live Fish shell as `tester` inside the Arch container with the repo 
 just sandbox-shell
 ```
 
-Inside the container you can run any `homelander` command freely and discard the container on exit (`--rm`).
+Inside the container you can launch the interactive TUI (`./bin/homelander`), run any CLI command, or run `pytest -v` freely and discard the container on exit (`--rm`).

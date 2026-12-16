@@ -27,3 +27,18 @@ Pure Nix symlinks into `/nix/store` are read-only, which breaks interactive wiza
 ## 5. Rollback & Clean Uninstall
 
 Every Home Manager switch passes `-b hm-backup`, and `scripts/uninstall-nix.sh` restores `config.fish.backup` (if present), removes user-level Nix/HM state and systemd units, and invokes `/nix/nix-installer uninstall` (or `pacman -Rns nix`) cleanly.
+
+## 6. Guarded Switch & Detached Watchdog
+
+`switch_guard.py` adds a dead-man's switch around profile activation:
+1. Pre-flight dotfile backup, generation capture, auto `git add`, `nixfmt`, and a **dry-build gate**.
+2. Activation with deterministic auto-fix retries (such as `sd-switch` timeouts).
+3. Strict post-switch smoke checks (`$SHELL -l -c true`, `git`, `doctor`, optional custom command).
+4. A detached background `_watchdog` process (`start_new_session=True`) alongside a live TUI countdown (`X` seconds) so even if the terminal freezes or crashes, unconfirmed switches revert automatically.
+
+## 7. XDG State & NUR Overlay Layout
+
+- **Settings**: `~/.config/homelander/settings.json` (kept independent of `~/nix-config` so repo rollbacks never wipe user safety settings).
+- **NUR Index Cache**: `~/.cache/homelander/nur-index.json` (6-hour TTL for fast offline/TUI search).
+- **Watchdog State & Logs**: `~/.local/state/homelander/pending-switch.json` and `watchdog.log`.
+- **NUR Overlay**: Generated flakes wire `github:nix-community/NUR` (`nur.overlays.default`) and `modules/home/nur.nix`, and `ensure_nur_configured()` patches older repos safely with `nix-instantiate --parse` guards.

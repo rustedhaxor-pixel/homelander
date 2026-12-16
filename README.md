@@ -43,9 +43,15 @@ just sandbox-test  # Run fast E2E tests in a real archlinux:latest container
 just sandbox-full  # Run full Determinate Nix + Home Manager E2E test in container
 ```
 
-## Documentation
+## Documentation & Guides
 
-- [Usage Guide](docs/usage.md)
-- [Architecture & Design Decisions](docs/architecture.md)
-- [Wave-by-Wave Migration Guide](docs/migration-guide.md)
-- [Arch Linux Docker Sandbox Guide](docs/sandbox.md)
+| Guide | Topics Covered |
+| :--- | :--- |
+| [Usage Guide](docs/usage.md) | Complete CLI reference, walkthrough, `just` recipes, quick recovery |
+| [TUI & Guarded Rollback Guide](docs/tui-and-rollback-guide.md) | 5-tab Textual UI, Settings (`X` timer), smoke checks, detached watchdog |
+| [Packages, `nixpkgs` & NUR Guide](docs/packages-and-nur-guide.md) | Searching/installing `nixpkgs` & `NUR`, auto-overlay wiring, `direnv` templates |
+| [Wave-by-Wave Migration Guide](docs/migration-guide.md) | Incremental Wave 0–3 Arch → Nix + Home Manager rollout |
+| [Architecture & Design Decisions](docs/architecture.md) | Arch/Nix boundary, `mkOutOfStoreSymlink`, GPU, collision & XDG layout |
+| [Arch Linux Docker Sandbox Guide](docs/sandbox.md) | Running interactive Fish/TUI sandbox & fast/full-nix E2E tests |
+| [Troubleshooting & Recovery](docs/troubleshooting.md) | `sd-switch` timeouts, GPU, Fish, Flatpak deduplication, rollback |
+| [Contributing & Developer Guide](docs/contributing.md) | Repo internals, test suites, safety rules, adding mappings/templates |

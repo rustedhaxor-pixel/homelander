@@ -82,3 +82,19 @@ def test_run_audit_writes_markdown_and_json(fake_host, tmp_path: Path):
     data = json.loads(json_out.read_text(encoding="utf-8"))
     assert data["host"]["gpu_vendor"] == "intel"
     assert len(data["flatpaks"]) == 3
+
+
+def test_scan_for_secrets_aws_github_and_skips_binary(tmp_path: Path):
+    aws_file = tmp_path / "aws.txt"
+    aws_key = "AKIA" + "DUMMYTESTKEY1234"
+    aws_file.write_text(f"aws_access_key_id = {aws_key}\n", encoding="utf-8")
+    assert "aws-access-key" in scan_for_secrets(aws_file)
+
+    gh_file = tmp_path / "gh.txt"
+    gh_tok = "ghp_" + "A1B2C3D4E5F6G7H8I9J0K1L2"
+    gh_file.write_text(f"auth={gh_tok}\n", encoding="utf-8")
+    assert "github-token" in scan_for_secrets(gh_file)
+
+    bin_file = tmp_path / "blob.bin"
+    bin_file.write_bytes(b"\x00\x01\x02AKIA" + b"DUMMYTESTKEY1234")
+    assert scan_for_secrets(bin_file) == []

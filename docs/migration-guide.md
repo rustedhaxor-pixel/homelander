@@ -1,6 +1,6 @@
 # Wave-by-Wave Migration Guide
 
-`homelander` breaks migration into four reversible waves so your working machine is never left half-broken.
+`homelander` breaks migration into four reversible waves so your working machine is never left half-broken. You can execute every step via the CLI below or interactively inside the TUI (`./bin/homelander`).
 
 ## Wave 0: Audit & Scaffold (Zero System Changes)
 
@@ -20,9 +20,10 @@ Review `~/nix-config/hosts/<hostname>/migration-audit.md` and verify no sensitiv
 ./bin/homelander switch --config-dir ~/nix-config
 ```
 
-Verify inside a fresh shell:
+Verify inside a fresh shell (or press `s` in the TUI for a guarded switch with `X`-second auto-rollback):
 
 ```bash
+./bin/homelander switch --config-dir ~/nix-config --guarded
 ./bin/homelander doctor --config-dir ~/nix-config
 ```
 
@@ -50,7 +51,7 @@ cd ~/nix-config && just gpu-setup
 
 ## Wave 3: Optional GUI Apps & Staged Arch Cleanup
 
-1. Uncomment desired GUI apps in `~/nix-config/modules/home/gui.nix` (or scaffold with `--gui-mode nix`) and run `just switch`.
+1. Add or toggle GUI apps via **Tab `2` (Search & Install)** / **Tab `3` (Packages & Modules)** in the TUI, or uncomment them in `~/nix-config/modules/home/gui.nix` and run `just switch` (or `Safe Switch` in the TUI).
 2. Preview safe Arch package removals (checks active Nix binary in `PATH` and zero `pacman -Qi` reverse dependencies):
    ```bash
    ./bin/homelander cleanup-arch --config-dir ~/nix-config

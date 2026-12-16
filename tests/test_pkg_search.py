@@ -16,9 +16,11 @@ from homelander.nix_editor import (
 )
 from homelander.operations import run_init
 from homelander.pkg_search import (
+    fetch_nur_index,
     parse_nur_index_data,
     search_nixpkgs,
     search_nur,
+    search_packages,
 )
 
 
@@ -141,3 +143,140 @@ def test_install_nur_package_patches_pre_nur_repo_cleanly(fake_host, tmp_path: P
     assert attr not in list_installed_attrs(cfg)
     nur_entries = {e.name: e.enabled for e in read_packages_block(cfg / "modules" / "home" / "nur.nix")}
     assert nur_entries[attr] is False
+
+
+def test_search_packages_graceful_degradation(fake_host, tmp_path: Path, monkeypatch):
+    # Ensure nix binary fails cleanly while NUR cache still returns results
+    monkeypatch.setenv("PATH", str(tmp_path / "empty-path"))
+    monkeypatch.setattr("homelander.pkg_search._find_nix_bin", lambda: None)
+    cache = tmp_path / "nur.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "uri": "/repos/test/",
+                    "title": "test",
+                    "content": "Packages Name Attribute Description mytool-1.0 nur.repos.test.mytool Useful tool",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    results, warnings = search_packages("mytool", source="all", nur_cache_path=cache)
+    assert len(results) == 1
+    assert results[0].attr == "nur.repos.test.mytool"
+    assert any("nixpkgs" in w for w in warnings)
+
+
+def test_search_nur_multi_token_and_ranking(tmp_path: Path):
+    cache = tmp_path / "nur.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "uri": "/repos/a/",
+                    "title": "a",
+                    "content": (
+                        "Packages Name Attribute Description "
+                        "other-tool-1.0 nur.repos.a.other-tool Mentions firefox addon helper "
+                        "firefox-1.0 nur.repos.a.firefox Exact name match for addon"
+                    ),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    hits = search_nur("firefox addon", cache_path=cache)
+    assert len(hits) == 2
+    assert hits[0].pname == "firefox"
+
+
+def test_search_nixpkgs_uses_inputs_from_when_flake_exists(fake_host, tmp_path: Path):
+    bin_dir: Path = fake_host["bin_dir"]
+    args_log = tmp_path / "nix-args.txt"
+    nix_shim = bin_dir / "nix"
+    nix_shim.write_text(
+        f"""#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+Path({str(args_log)!r}).write_text(" ".join(sys.argv[1:]))
+print(json.dumps({{}}))
+""",
+        encoding="utf-8",
+    )
+    nix_shim.chmod(nix_shim.stat().st_mode | stat.S_IXUSR)
+
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    (cfg / "flake.nix").write_text("{}\n", encoding="utf-8")
+    search_nixpkgs("hello", config_dir=cfg)
+    recorded = args_log.read_text(encoding="utf-8")
+    assert "--inputs-from" in recorded
+    assert str(cfg) in recorded
+
+
+def test_fetch_nur_index_uses_warm_cache_and_refreshes_when_forced(tmp_path: Path, monkeypatch):
+    import urllib.request
+
+    cache = tmp_path / "nur-cache.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "uri": "/repos/cached/",
+                    "title": "cached",
+                    "content": "Packages Name Attribute Description cachedpkg nur.repos.cached.cachedpkg Cached item",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    calls = {"count": 0}
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(
+                [
+                    {
+                        "uri": "/repos/fresh/",
+                        "title": "fresh",
+                        "content": "Packages Name Attribute Description freshpkg-2.0 nur.repos.fresh.freshpkg Fresh item",
+                    }
+                ]
+            ).encode("utf-8")
+
+    def fake_urlopen(_req, timeout=15):
+        calls["count"] += 1
+        return FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    warm = fetch_nur_index(cache_path=cache, force_refresh=False)
+    assert calls["count"] == 0
+    assert warm[0].attr == "nur.repos.cached.cachedpkg"
+
+    refreshed = fetch_nur_index(cache_path=cache, force_refresh=True)
+    assert calls["count"] == 1
+    assert refreshed[0].attr == "nur.repos.fresh.freshpkg"
+
+
+def test_parse_nur_index_versionless_and_empty_repos():
+    raw = [
+        {"uri": "/repos/empty/", "title": "empty", "content": "Packages Name Attribute Description "},
+        {
+            "uri": "/repos/novers/",
+            "title": "novers",
+            "content": "Packages Name Attribute Description myscript nur.repos.novers.myscript Simple script",
+        },
+    ]
+    items = parse_nur_index_data(raw)
+    assert len(items) == 1
+    assert items[0].pname == "myscript"
+    assert items[0].version == ""
