@@ -4,6 +4,8 @@
 
 ## Features
 
+- **Interactive Textual TUI (`homelander` / `homelander tui`)**: 5-tab terminal control center for searching/installing `nixpkgs` + `NUR` packages, running commands, toggling modules, inspecting drift & Arch cleanup, and tuning safety settings.
+- **Guarded Switch & `X`-Second Rollback Watchdog (`homelander switch --guarded`)**: Pre-flight dotfile backups, dry-build gate, deterministic error auto-fixes, strict post-switch smoke checks, and a detached background watchdog + live TUI countdown that auto-rolls back after `X` seconds if unconfirmed.
 - **System & Dotfile Audit (`homelander audit`)**: Classifies explicit `pacman -Qqen`, AUR (`pacman -Qqem`), and Flatpak apps (`keep-host`, `migrate-hm-module`, `migrate-home-packages`, `migrate-nix-flatpak`, `manual-review`), detects GPU vendor (`intel`, `amd`, `nvidia`), checks for `~/.local/bin/delta` PATH collisions, and scans `~/.config/*` for secrets/tokens.
 - **Modular Flake Scaffolder (`homelander init`)**: Generates a clean, Git-ready `~/nix-config` flake using `nixos-unstable`, `home-manager`, `nix-flatpak`, `nh`, `direnv`/`nix-direnv`, hybrid Fish/Zed `mkOutOfStoreSymlink` configs, per-project dev-shell templates (`rust`, `go`, `python`, `node-bun`), and a `justfile`.
 - **Safe Nix Installer & Bootstrap (`install-nix`, `switch`, `backup`, `restore`)**: Supports Determinate Nix, Arch `pacman -S nix`, and upstream Nix daemon installers with `--dry-run` defaults and timestamped dotfile backups.

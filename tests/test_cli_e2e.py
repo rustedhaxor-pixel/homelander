@@ -22,6 +22,17 @@ def test_cli_version():
     assert "homelander 0.1.0" in res.stdout
 
 
+def test_cli_non_tty_bare_prints_help_and_confirm_no_pending(fake_host, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    res = _run_cli([])
+    assert res.returncode == 0
+    assert "usage: homelander" in res.stdout
+
+    res_conf = _run_cli(["confirm"])
+    assert res_conf.returncode == 1
+    assert "No pending switch" in res_conf.stdout
+
+
 def test_cli_full_dry_run_workflow(fake_host, tmp_path: Path):
     target = tmp_path / "repo"
 

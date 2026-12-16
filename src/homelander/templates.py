@@ -49,6 +49,11 @@ def render_flake_nix(host: HostInfo) -> str:
     }};
 
     nix-flatpak.url = "github:gmodena/nix-flatpak";
+
+    nur = {{
+      url = "github:nix-community/NUR";
+      inputs.nixpkgs.follows = "nixpkgs";
+    }};
   }};
 
   outputs =
@@ -57,6 +62,7 @@ def render_flake_nix(host: HostInfo) -> str:
       nixpkgs,
       home-manager,
       nix-flatpak,
+      nur,
       ...
     }}@inputs:
     let
@@ -64,6 +70,7 @@ def render_flake_nix(host: HostInfo) -> str:
       pkgs = import nixpkgs {{
         inherit system;
         config.allowUnfree = true;
+        overlays = [ nur.overlays.default ];
       }};
     in
     {{
@@ -94,6 +101,7 @@ def render_host_home_nix(host: HostInfo, shell_module_name: str, state_version: 
     ../../modules/home/editors.nix
     ../../modules/home/gui.nix
     ../../modules/home/flatpak.nix
+    ../../modules/home/nur.nix
   ];
 
   home = {{
@@ -374,6 +382,17 @@ def render_gui_nix(host: HostInfo, gui_packages: list[str], gui_mode: str) -> st
 {{
 {gpu_block}
 {pkg_block}}}
+'''
+
+
+def render_nur_nix() -> str:
+    return '''{ pkgs, ... }:
+
+{
+  # Packages installed from the Nix User Repository (NUR) via pkgs.nur.repos.<owner>.<pkg>
+  home.packages = with pkgs; [
+  ];
+}
 '''
 
 

@@ -84,8 +84,27 @@ if [[ "$MODE" == "fast" ]]; then
     /workspace/bin/homelander install-nix --installer determinate --init none
     /workspace/bin/homelander doctor --config-dir /tmp/nix-config
 
-    echo "[7/7] Checking uninstall dry-run..."
+    echo "[7/8] Checking uninstall dry-run..."
     /workspace/bin/homelander uninstall
+
+    echo "[8/8] Checking Textual TUI headless smoke test..."
+    PYTHONPATH=/workspace/src python3 - <<PY
+import asyncio
+from pathlib import Path
+from homelander.tui import HomelanderApp
+
+async def check():
+    app = HomelanderApp(
+        settings_path=Path("/tmp/tui-settings.json"),
+        config_dir_override="/tmp/nix-config",
+    )
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("5")
+        await pilot.click("#btn-save-settings")
+        assert Path("/tmp/tui-settings.json").is_file()
+
+asyncio.run(check())
+PY
 
     echo "ALL FAST SANDBOX TESTS PASSED!"
   '

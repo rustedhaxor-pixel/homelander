@@ -10,29 +10,58 @@ All destructive or system-modifying commands default to `--dry-run` unless you p
 
 ### Requirements
 - Arch Linux or Manjaro Linux (host with `python3 >= 3.11`, `pacman`, `git`)
+- For the interactive TUI: `python-textual` (`sudo pacman -S python-textual`, or bundled automatically via `nix run github:rustedhaxor-pixel/homelander`) — core CLI commands remain zero-dependency
 - `sudo` privileges only when installing/uninstalling Nix or removing Arch packages
 - Optional: `flatpak`, `lspci` (`pciutils`), `just`
 
 ### Ways to Invoke `homelander`
 
-1. **Directly from a cloned repository** (no installation required):
+1. **Interactive Terminal UI** (running `homelander` with no arguments on a TTY, or explicitly):
+   ```bash
+   ./bin/homelander
+   ./bin/homelander tui --config-dir ~/nix-config
+   ```
+2. **Directly from a cloned repository** (no installation required):
    ```bash
    git clone https://github.com/rustedhaxor-pixel/homelander.git
    cd homelander
    ./bin/homelander --version
    ```
-2. **Add to your user `PATH`** (handy so `just` recipes inside `~/nix-config` can call `homelander` from anywhere):
+3. **Add to your user `PATH`** (handy so `just` recipes inside `~/nix-config` can call `homelander` from anywhere):
    ```bash
    ln -sf "$PWD/bin/homelander" ~/.local/bin/homelander
    ```
-3. **Run directly via Nix Flakes** (once Nix is installed):
+4. **Run directly via Nix Flakes** (bundles `python-textual` automatically):
    ```bash
+   nix run github:rustedhaxor-pixel/homelander
    nix run github:rustedhaxor-pixel/homelander -- --help
    ```
 
 ---
 
-## 2. Quick End-to-End Walkthrough
+## 2. Terminal UI (TUI) & Guarded Switch
+
+Launching `homelander` in an interactive terminal opens a 5-tab Textual control center:
+
+- **Tab `1` — Dashboard & Commands**: Shows host status (`user@host`, GPU, Nix/nh state, rollback timer `X`), one-click buttons for `Safe Switch (Guard)` (`s`), `Dry Build`, `Audit`, `Doctor`, `Init`, `Backup`, `Drift`, `Update Flake`, `GC`, and `Rollback`, plus a live output log.
+- **Tab `2` — Search & Install (`nixpkgs` + `NUR`)**: Search both your locked `nixpkgs` flake input and the cached Nix User Repository (`NUR`), inspect versions/descriptions/installed status, install straight into `core-cli.nix`, `gui.nix`, or `nur.nix` (automatically wiring `nix-community/NUR` + `nur.overlays.default` in `flake.nix` when needed), trigger `Install & Safe Switch`, or remove packages.
+- **Tab `3` — Packages & Modules**: Toggle `services.flatpak.enable`, toggle/add packages in `modules/home/core-cli.nix`, `modules/home/gui.nix`, and `modules/home/nur.nix` (every edit is syntax-checked with `nix-instantiate --parse` and auto-reverted if invalid), format with `nix fmt`, or open files in `$EDITOR`.
+- **Tab `4` — Drift & Arch Cleanup**: Inspect `pacman`/AUR drift and review `[READY]` vs `[SKIP]` Arch cleanup candidates.
+- **Tab `5` — Settings**: Configure:
+  - **Rollback timer `X` (seconds, `5`–`600`, default `30`)**
+  - Config repo path, flake target, custom post-switch smoke command, GC retention
+  - Auto-fix toggles (`auto git add`, `auto backup`, `nixfmt`, `retry sd-switch`, `discard repo edits on rollback`)
+  - Persisted outside your Nix repo at `~/.config/homelander/settings.json` so repo rollbacks never wipe your settings.
+
+### How Guarded Switch & Auto-Rollback Work
+1. **Pre-flight & Safe Auto-Fixes**: Backs up dotfiles, records the active Home Manager generation, stages untracked flake files (`git add`), formats `.nix` files (`nixfmt`), and runs a **dry-build gate** first (so syntax errors never touch your live profile).
+2. **Switch + Retry**: Activates via `nh home switch -b hm-backup` (or bootstrap fallback), retrying automatically on transient `sd-switch` timeouts.
+3. **Strict Post-Switch Smoke Checks**: Verifies your login shell starts cleanly (`$SHELL -l -c true`), `git --version` works, `doctor` has zero `[FAIL]` checks, and any custom smoke command passes. Any failure triggers **immediate rollback**.
+4. **`X`-Second Detached Watchdog + Countdown**: Arms a detached background watchdog process (`_watchdog`) alongside a live TUI countdown modal. If you don't confirm within `X` seconds—even if your terminal crashes or freezes—the watchdog automatically reverts to the previous Home Manager generation and restores your pre-switch dotfiles (keeping your `~/nix-config` edits intact unless `revert_repo_on_rollback` is enabled).
+
+---
+
+## 3. Quick End-to-End Walkthrough
 
 Follow this order on a live Arch/Manjaro workstation:
 
@@ -71,11 +100,25 @@ cd ~/nix-config && just sync-manifest
 
 ---
 
-## 3. CLI Command Reference
+## 4. CLI Command Reference
 
 Global options:
 - `--version` — Print version and exit
 - `-h`, `--help` — Print help for `homelander` or any subcommand
+
+### `homelander tui`
+Launches the interactive Textual terminal UI (also launched when running bare `homelander` on a TTY).
+
+```bash
+homelander tui [--config-dir DIR]
+```
+
+### `homelander search`
+Search `nixpkgs` (locked flake input) and `NUR` (`nur.nix-community.org` cached index):
+
+```bash
+homelander search QUERY [--source {all,nixpkgs,nur}] [--config-dir DIR] [--limit N] [--refresh-nur] [--json]
+```
 
 ### `homelander audit`
 Inspects explicit native packages (`pacman -Qqen`), foreign/AUR packages (`pacman -Qqem`), Flatpak apps, GPU vendor, `~/.local/bin/delta` collisions, and `~/.config/*` for secrets.
@@ -135,12 +178,21 @@ homelander restore BACKUP_DIR [--apply]
 Builds and activates your Home Manager flake configuration. Uses `nh home switch -b hm-backup` when `nh` is available, or falls back to `scripts/bootstrap-hm.sh` on first run.
 
 ```bash
-homelander switch [--config-dir DIR] [--target USER@HOST] [--dry-run]
+homelander switch [--config-dir DIR] [--target USER@HOST] [--dry-run] [--guarded]
 ```
 
 - `--config-dir DIR` — Flake directory (default: `~/nix-config`).
 - `--target USER@HOST` — `homeConfigurations` attribute name (default: `<username>@<hostname>`).
 - `--dry-run` — Build via `nh home build` (or preview bootstrap command) without switching.
+- `--guarded` — Run pre-flight auto-fixes, strict smoke checks, and arm the `X`-second detached rollback watchdog.
+
+### `homelander confirm` & `homelander rollback`
+Manually confirm an active guarded switch (disarming the watchdog) or roll back immediately from any terminal:
+
+```bash
+homelander confirm [--switch-id ID]
+homelander rollback [--config-dir DIR]
+```
 
 ### `homelander drift`
 Compares live `pacman -Qqen` and `pacman -Qqem` packages against a tracked host manifest (`+` newly installed unmanaged packages, `-` removed packages).

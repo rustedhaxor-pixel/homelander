@@ -16,12 +16,14 @@
         pyproject = true;
         src = ./.;
         build-system = [ pkgs.python3Packages.setuptools ];
+        dependencies = [ pkgs.python3Packages.textual ];
         doCheck = false;
       };
 
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           python3
+          python3Packages.textual
           python3Packages.pytest
           shellcheck
           bats

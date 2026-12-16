@@ -11,6 +11,9 @@ license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+tui = ["textual>=0.70"]
+
 [project.scripts]
 homelander = "homelander.cli:main"
 

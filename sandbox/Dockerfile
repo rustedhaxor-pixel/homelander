@@ -2,7 +2,7 @@ FROM archlinux:latest
 
 RUN pacman -Syu --noconfirm && \
     pacman -S --noconfirm \
-      sudo git python fish htop micro inxi zip rsync curl \
+      sudo git python python-textual python-pytest fish htop micro inxi zip rsync curl \
       ca-certificates which tar xz && \
     pacman -Scc --noconfirm
 
